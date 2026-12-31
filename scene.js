@@ -369,6 +369,12 @@ s.metal = 0.25;
 if (vWall.x < 0.5) {
 float seam = cover(abs(fract(vUv.x / 0.45) - 0.5) * 0.45, 0.018, fw.x);
 s.color *= (0.88 + 0.2 * tex(8, vPos.xz / 5.0 + vPos.y * 0.1).r) * (1.0 - 0.28 * seam);
+} else if (vWall.x > 2.5) {
+float row = floor(vUv.y / 0.36), on = fract(vUv.y / 0.36), side = fract(vUv.x / 4.0) - 0.5, near_ = 1.0 - smoothstep(0.12, 0.30, fw.y);
+s.color *= 0.94 + 0.12 * tex(8, vPos.xz / 5.0 + vPos.y * 0.1).r + (hash1(vec2(row, floor(vUv.x + 0.5 * mod(row, 2.0)))) - 0.5) * 0.10 * near_;
+s.color *= 1.0 - 0.34 * cover((on - 0.5) * 0.36, 0.010, fw.y);
+float x = side * 4.6, y = vUv.y - 0.9;
+s.glow = s.color * vec3(1.0, 0.92, 0.66) * uNight * (1.15 * exp(-(x * x / 1.3 + y * y / 1.5)) + 0.42 * exp(-(x * x / 6.0 + y * y / 16.0)));
 } else if (vWall.x > 1.5) {
 vec3 q = vPos * 0.23;
 float cloud = textureLod(uSurfaces, vec3(q.xy + q.z * 0.31, 8.0), 4.0).r + textureLod(uSurfaces, vec3(q.zy + q.x * 0.27 + 0.37, 8.0), 4.0).r - 1.0;
@@ -471,6 +477,10 @@ if (vWall.x > 0.5 && vWall.x < 1.5) {
 s.color = mix(s.color, vec3(0.84, 0.83, 0.87), texture(uBanner, vUv / vec2(0.52, 1.15)).r);
 vec2 e = min(vUv, vec2(0.52, 1.15) - vUv);
 s.color *= 1.0 - 0.30 * max(cover(e.x - 0.016, 0.0018, fw.x), cover(e.y - 0.045, 0.0018, fw.y)) - 0.10 * smoothstep(0.045, 0.043, e.y);
+}
+else if (vWall.x > 7.5) {
+vec2 mark = texture(uMark, vec2(vUv.x, 0.93 - vUv.y) / 0.50 / vec2(1.24, 0.746) + 0.5).rg;
+s.color = mix(s.color, vec3(0.80, 0.79, 0.83), mark.g * (1.0 - mark.r));
 }
 else if (vWall.x > 4.5) {
 bool hung = vWall.x > 6.5;
