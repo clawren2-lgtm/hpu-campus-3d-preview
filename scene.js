@@ -117,7 +117,7 @@ return tint * (0.8 + 0.3 * t.r) * (0.93 + 0.13 * hash1(floor(b))) * (1.0 - 0.25 
 return tint * (0.84 + 0.3 * t.r);
 }
 void glass(inout Skin s, vec2 id, vec2 q, float h, vec3 n, float close, float share) {
-float r = hash1(id + 3.1), blind = step(0.55, r) * mix(0.25, 0.75, hash1(id * 1.7));
+float r = hash1(id + 3.1), blind = h > 5.0 ? 0.0 : step(0.55, r) * mix(0.25, 0.75, hash1(id * 1.7));
 float top = clamp((q.y + h * 0.5) / h, 0.0, 1.0);
 vec3 room = mix(vec3(0.020, 0.024, 0.028), vec3(0.055, 0.060, 0.062), top);
 room = mix(room, vec3(0.30, 0.29, 0.26), smoothstep(1.0 - blind - 0.01, 1.0 - blind + 0.01, top) * 0.55 * step(0.01, blind));
@@ -125,6 +125,7 @@ s.color = room;
 s.normal = normalize(n + (vec3(hash1(id), hash1(id + 9.0), hash1(id + 17.0)) - 0.5) * 0.012);
 s.shine = 0.94;
 s.metal = 0.0;
+if (h > 5.0) pane = 2.6;
 float lit = step(1.0 - share * uNight, hash1(id * 2.3 + 0.7)) * uNight;
 if (share > 0.99) {
 float up = fract(vPos.y / 4.2);
@@ -161,13 +162,17 @@ s.color *= 1.0 - 0.22 * smoothstep(0.5, 0.0, (top - b.x - p.y)) * step(p.y, top 
 bool under = b.z > 0.5 && p.y < 0.0;
 float j = under ? 0.0 : floor(p.y / tall), i = floor(p.x / bay);
 if (bays < 0.5 || i < 0.0 || i >= bays || (!under && (j < 0.0 || j >= floors))) return;
+if (b.y < 0.0 && !under) {
+float v = p.y - j * tall + b.y, up_ = cover(v, 0.16, fw.y);
+s.color *= 1.0 + 0.10 * up_ - 0.45 * max(close, 0.35) * (cover(v + 0.17, 0.016, fw.y) + 0.6 * cover(v + 0.085, 0.010, fw.y) + 0.6 * cover(v, 0.010, fw.y)) + 0.16 * cover(v - 0.15, 0.012, fw.y);
+}
 if (b.y > 0.0 && !under && j > 0.0) s.color = mix(s.color, white, cover(p.y - j * tall, b.y * 0.5, fw.y));
 vec4 w = style(row, 3), look = style(row, 4);
 if (under && b.z > 2.0) { w = vec4(1.0, style(row, 5).y, b.z - 2.0, 1.25 - b.z); look = vec4(4.0, 4.0, 1.0, 0.0); }
 else if (under) { w = vec4(1.0, style(row, 5).y * 0.86, 0.75, -1.45); look = vec4(4.0, 2.0, 1.0, 0.0); }
 else if (j < 0.5) { w = style(row, 5); look = style(row, 6); }
 else if (j > floors - 1.5) w = style(row, 7);
-int kind = int(w.x + 0.5);
+int what = int(w.x + 0.5), kind = what & 7;
 if (kind == 0) return;
 vec2 q = vec2(p.x - (i + 0.5) * bay, p.y - j * tall - w.w - w.z * 0.5);
 vec2 id = vec2(i + vWho * 7.0, j + (vPiece > 0.5 ? vPiece * 3.0 : floor(dot(flat_, vec3(3.0, 0.0, 5.0)) * 4.0)));
@@ -256,7 +261,13 @@ glass(g, id, q, w.z, flat_, close, kind == 3 ? 1.0 : 0.76);
 vec2 cells = max(look.xy, vec2(1.0)), cell = vec2(w.y, fan > 0 ? w.z - h.x : w.z) / cells, c = abs(fract((q2 + h) / cell) - 0.5) * cell;
 float bar = kind == 3 ? 0.035 : (group & 1024) > 0 ? 0.030 : 0.016;
 vec2 near = cell * 0.5 - c;
-float lines = max(cover(near.x, bar, fw.x), cover(near.y, bar, fw.y));
+vec2 bars = vec2(bar);
+if (what > 7) {
+vec2 k = floor((q2 + h) / cell + 0.5);
+float in_ = min(k.x, cells.x - k.x);
+bars = bar * vec2(mod(in_, 2.0) > 0.5 ? 1.85 : 0.92, mod(k.y, 2.0) > 0.5 ? 0.92 : 1.85);
+}
+float lines = max(cover(near.x, bars.x, fw.x), cover(near.y, bars.y, fw.y));
 vec2 m2 = vec2(q2.x, q2.y - h.y + h.x);
 if (fan > 0 && m2.y > 0.0) {
 float f = max(fw.x, fw.y), r = length(m2), part = PI / float(fan + 1), spoke = abs(fract(atan(m2.y, m2.x) / part + 0.5) - 0.5) * part * r;
@@ -626,6 +637,7 @@ all += w;
 if (all < 0.00001) return 1.0;
 return mix(1.0, sum / all, uContact * (1.0 - smoothstep(0.7, 0.98, d)));
 }
+float pane = 1.0;
 vec3 shade(Skin s, vec3 p, vec3 flat_, vec3 toEye) {
 #ifdef CONTACT
 return vec3(0.0);
@@ -647,7 +659,7 @@ vec3 c = s.color * light;
 if (s.shine > 0.01) {
 vec3 r = reflect(-toEye, s.normal);
 float f = pow(1.0 - max(dot(s.normal, toEye), 0.0), 5.0);
-vec3 f0 = mix(vec3(0.04), s.color, s.metal);
+vec3 f0 = mix(vec3(0.04 * pane), s.color, s.metal);
 vec3 k = f0 + (1.0 - f0) * f * s.shine;
 c *= 1.0 - s.metal * 0.7;
 c += mix(reflected(r), across.rgb, across.a) * k * s.shine * mix(0.5, 1.0, s.open);
